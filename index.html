@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A Planet Between Earth and Mars: Orbit Simulator</title>
+<meta name="claude:search" content="An interactive astronomy simulator where you place a hypothetical planet between Earth and Mars. It shows orbital stability, year length, closest approach, sky brightness, gravity and a habitability verdict, with an animated top-down orbit view. Also known as a hypothetical planet or Planet X orbit sandbox.">
+<style>
+:root{--bg:#eef2f5;--panel:#fff;--ink:#12202f;--mute:#566779;--line:#cfd8e1;--sun:#e0a100;--earth:#2b6cb0;--mars:#b5502f;--pl:#7a3fc4;--ok:#1f7a55;--warn:#9a5f00;--bad:#b3322e;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0a121e;--panel:#111c2c;--ink:#e6edf5;--mute:#93a4b8;--line:#25354a;--sun:#ffc83d;--earth:#5aa2f0;--mars:#e07a56;--pl:#b58cf0;--ok:#4cc79a;--warn:#e6b04a;--bad:#f0706b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0a121e;--panel:#111c2c;--ink:#e6edf5;--mute:#93a4b8;--line:#25354a;--sun:#ffc83d;--earth:#5aa2f0;--mars:#e07a56;--pl:#b58cf0;--ok:#4cc79a;--warn:#e6b04a;--bad:#f0706b;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:20px 16px 40px}
+h1{font:600 clamp(1.5rem,4.5vw,2.3rem)/1.15 "Iowan Old Style",Palatino,Georgia,serif;margin:0 0 6px}
+h2{font:600 1.15rem/1.25 "Iowan Old Style",Palatino,Georgia,serif;margin:0 0 10px}
+.lede{color:var(--mute);margin:0 0 18px;max-width:62ch}
+.grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:start}}
+.col{display:grid;gap:16px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+canvas{display:block;width:100%;aspect-ratio:1/1;max-height:520px;margin:0 auto}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px;font-size:.9rem;color:var(--mute)}
+button,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 12px;cursor:pointer}
+#live{font-variant-numeric:tabular-nums;flex-basis:100%}
+.ctl{display:grid;grid-template-columns:1fr auto;gap:2px 10px;margin-bottom:14px}
+.ctl label{font-weight:600}
+.ctl output{font-variant-numeric:tabular-nums;color:var(--pl);font-weight:600}
+.ctl input{grid-column:1/-1;width:100%;accent-color:var(--pl)}
+.ctl small{grid-column:1/-1;color:var(--mute)}
+dl{margin:0}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:9px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+dt{font-weight:600}
+dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.note{grid-column:1/-1;color:var(--mute);font-size:.88rem;font-weight:400;text-align:left}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.verdict{font:600 1.35rem/1.2 "Iowan Old Style",Palatino,Georgia,serif;margin:0 0 8px}
+.chk{list-style:none;margin:0;padding:0}
+.chk li{padding:7px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:auto 1fr;gap:10px}
+.chk b{min-width:6.5em}
+.box{min-height:5.5em;border:1px dashed var(--line);border-radius:8px;padding:10px 12px;background:var(--bg)}
+.src li,.asm li{margin-bottom:6px}
+.src,.asm{padding-left:1.2em;margin:0}
+:focus-visible{outline:2px solid var(--pl);outline-offset:2px}
+/* Deep-space theme (overrides the base styles above) */
+:root:root:root{--bg:#05071a;--panel:#0b102a;--ink:#e8ecff;--mute:#9ba8d6;--line:rgba(150,170,255,.2);--sun:#ffcf5a;--earth:#62b4ff;--mars:#ff7b54;--pl:#b996ff;--ok:#5fe3b2;--warn:#ffc765;--bad:#ff7487;color-scheme:dark}
+body{background:radial-gradient(ellipse 70% 45% at 12% 0%,rgba(110,70,255,.28),transparent 65%),radial-gradient(ellipse 55% 40% at 95% 65%,rgba(30,150,200,.16),transparent 65%),#05071a;background-attachment:fixed;font-family:"Avenir Next","Gill Sans","Century Gothic",system-ui,sans-serif}
+#stars{position:fixed;inset:0;width:100%;height:100%;aspect-ratio:auto;max-height:none;z-index:0;pointer-events:none;margin:0}
+.wrap{position:relative;z-index:1}
+h1,h2{font-family:inherit}
+h1{font-weight:200;font-size:clamp(2.1rem,7vw,3.8rem);line-height:1.05;letter-spacing:.01em;text-shadow:0 0 30px rgba(185,150,255,.6)}
+h2{font-weight:500;letter-spacing:.02em;display:flex;align-items:center}
+h2::before{content:"";flex:none;width:.6em;height:.6em;border-radius:50%;background:var(--pl);margin-right:.85em;box-shadow:0 0 0 3px #0b102a,0 0 0 4px var(--pl)}
+.card{position:relative;background:rgba(9,13,38,.72);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(150,170,255,.24);border-radius:3px;box-shadow:0 0 40px rgba(80,60,200,.12)}
+.card::after{content:"";position:absolute;inset:5px;border:1px dashed rgba(150,170,255,.12);border-radius:2px;pointer-events:none}
+#cv{width:min(100%,480px);border-radius:50%;border:5px solid #1a2252;background:#03040f;box-shadow:0 0 0 2px rgba(150,170,255,.5),0 0 0 9px #0a0f30,0 0 0 10px rgba(150,170,255,.3),0 0 70px rgba(120,90,255,.4)}
+.bar{margin-top:24px}
+button,select{background:rgba(150,170,255,.08);border:1px solid rgba(150,170,255,.35);border-radius:999px;color-scheme:dark}
+button:hover{box-shadow:0 0 14px rgba(185,150,255,.45)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:24px;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:linear-gradient(90deg,var(--pl),rgba(150,170,255,.25));border-radius:2px}
+input[type=range]::-moz-range-track{height:2px;background:rgba(150,170,255,.35)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-8px;border:0;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,var(--pl) 55%,#4a2c9a);box-shadow:0 0 12px var(--pl)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:var(--pl);box-shadow:0 0 12px var(--pl)}
+.row,.chk li{border-top:1px dotted rgba(150,170,255,.25)}
+dd{color:#fff}
+.verdict{text-shadow:0 0 22px currentColor}
+.box{background:rgba(150,170,255,.05);border-color:rgba(150,170,255,.3)}
+a{color:var(--earth)}
+.ctl select{grid-column:1/-1}
+.box ul{margin:0;padding:0;list-style:none}
+.box li{padding:7px 0;border-top:1px dotted rgba(150,170,255,.25)}
+.box li:first-child{border-top:0;padding-top:0}
+.box b{color:var(--pl)}
+#bel{margin-top:4px}
+</style>
+</head>
+<body>
+<canvas id="stars" aria-hidden="true"></canvas>
+<div class="wrap">
+<h1>A planet between Earth and Mars</h1>
+<p class="lede">Place a hypothetical planet between Earth (1 AU) and Mars (1.52 AU). Change its orbit and size, then see whether the orbit holds together, how bright it would look in our sky, and whether anything could live there.</p>
+
+<div class="grid">
+<div class="col">
+  <section class="card" aria-label="Orbit view">
+    <canvas id="cv" role="img" aria-label="Top-down view of the orbits of Earth, Mars and the hypothetical planet"></canvas>
+    <div class="bar">
+      <button id="pp" type="button">Pause</button>
+      <label>Speed <select id="spd"><option value="0.1">Slow</option><option value="0.3" selected>Normal</option><option value="1">Fast</option></select></label>
+      <span id="live"></span>
+    </div>
+  </section>
+  <section class="card" aria-label="Planet settings">
+    <h2>Your planet</h2>
+    <div class="ctl"><label for="a">Orbital distance (semi-major axis)</label><output id="aO"></output><input id="a" type="range" min="1.1" max="1.4" step="0.01" value="1.25"><small>Earth is at 1.00 AU, Mars at 1.52 AU.</small></div>
+    <div class="ctl"><label for="M">Mass</label><output id="MO"></output><input id="M" type="range" min="0.05" max="10" step="0.01" value="1"><small>In Earth masses. Mars is 0.11, Earth is 1.</small></div>
+    <div class="ctl"><label for="R">Radius</label><output id="RO"></output><input id="R" type="range" min="0.3" max="2.5" step="0.01" value="1"><small>In Earth radii. Mars is 0.53.</small></div>
+    <div class="ctl"><label for="A">Albedo (how reflective)</label><output id="AO"></output><input id="A" type="range" min="0" max="0.9" step="0.01" value="0.3"><small>Bond albedo: the share of sunlight reflected. Earth is 0.30.</small></div>
+    <h2 style="margin-top:18px">Surface conditions</h2>
+    <div class="ctl"><label for="P">Air pressure at the surface</label><output id="PO"></output><input id="P" type="range" min="0.05" max="2" step="0.05" value="1"><small>In atmospheres. Earth is 1.0, Mars is about 0.006.</small></div>
+    <div class="ctl"><label for="D">Day length</label><output id="DO"></output><input id="D" type="range" min="8" max="60" step="1" value="24"><small>In hours. Pressure and day length feed the animal-survival rules.</small></div>
+    <div class="ctl"><label for="E">Where the animals live</label><span></span><select id="E"><option value="lo">Lowland basins</option><option value="hi">Highlands</option></select></div>
+    <button id="bel" type="button">Load our example world (Bellona)</button>
+  </section>
+</div>
+
+<div class="col">
+  <section class="card" aria-label="Orbit results">
+    <h2>Orbit and sky</h2>
+    <dl id="orb"></dl>
+  </section>
+  <section class="card" aria-label="Habitability">
+    <h2>Could life live there?</h2>
+    <p id="ver" class="verdict"></p>
+    <dl id="phys"></dl>
+    <ul id="chk" class="chk"></ul>
+  </section>
+  <section class="card" aria-label="Impact on humanity">
+    <h2>Impact on humanity</h2>
+    <div id="hum" class="box"></div>
+  </section>
+  <section class="card" aria-label="Animal survival">
+    <h2>Animal survival</h2>
+    <div id="ani" class="box"></div>
+  </section>
+</div>
+</div>
+
+<section class="card" style="margin-top:16px" id="sources">
+  <h2>Assumptions and sources</h2>
+  <ul class="asm">
+    <li>All orbits are circular and in the same plane. Earth and Mars stay at their real distances. Venus, Jupiter and orbital eccentricity are ignored, so the stability result is a first estimate, not a full simulation.</li>
+    <li>Year length uses Kepler’s third law: P² = a³ (years, AU), because the planet’s mass is tiny next to the Sun’s.</li>
+    <li>Stability compares the gap to each neighbor in mutual Hill radii, where R<sub>H</sub> = [(m₁+m₂)/(3M☉)]<sup>1/3</sup> (a₁+a₂)/2. Stable for 10 or more, borderline for 8 to 10, probably unstable below 8, and unstable almost at once below 3.5.</li>
+    <li>Brightness: reflected sunlight with geometric albedo = Bond albedo ÷ 1.5, a Lambert-sphere phase curve, and the Sun at magnitude −26.74. “Best case” means closest to Earth, on the far side from the Sun, fully lit.</li>
+    <li>Temperature: equilibrium temperature T = 278.6 K × (1 − A)<sup>1/4</sup> ÷ √a, plus a 33 K Earth-like greenhouse warming if the planet keeps an atmosphere.</li>
+    <li>Atmosphere: a gas stays for billions of years if escape velocity is above 6 times its average molecular speed. We assume an upper-atmosphere temperature of 1000 K, as on Earth. N₂ needs about 5.7 km/s and water vapor about 7.1 km/s.</li>
+    <li>Rocky planets: radius above about 1.6 Earth radii usually means a thick gas envelope, not solid ground.</li>
+    <li>The sky-size and brightness comparisons use Venus (−4.9 at best), Jupiter (−2.9) and the full Moon (−12.7).</li>
+  </ul>
+  <h2 style="margin-top:16px">Sources</h2>
+  <p class="lede" style="margin:0">The sources for this project are listed in our written paper.</p>
+</section>
+</div>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const AU_KM=149597870.7, RE_KM=6371, RE_AU=RE_KM/AU_KM, MSUN_ME=332946, LD_KM=384400;
+const MARS={a:1.524,m:0.107};
+const fmt=(x,n=2)=>x.toFixed(n).replace("-","−");
+const clamp=(x,l,h)=>Math.max(l,Math.min(h,x));
+
+/* ---------- physics ---------- */
+function hill(m1,a1,m2,a2){
+  const rh=Math.cbrt((m1+m2)/(3*MSUN_ME))*(a1+a2)/2;
+  return Math.abs(a2-a1)/rh;
+}
+function magnitude(s,d,alpha){
+  const p=s.A/1.5;
+  const phase=(Math.sin(alpha)+(Math.PI-alpha)*Math.cos(alpha))/Math.PI;
+  const ratio=p*phase*Math.pow(s.R*RE_AU/d,2)/(s.a*s.a);
+  return -26.74-2.5*Math.log10(Math.max(ratio,1e-30));
+}
+function compareMag(m){
+  if(m<-12.7)return "brighter than the full Moon";
+  if(m<-4.9)return "brighter than Venus ever gets";
+  if(m<-2.9)return "brighter than Jupiter";
+  if(m<-1.46)return "brighter than Sirius, the brightest star";
+  if(m<6)return "visible to the naked eye";
+  return "telescope only";
+}
+function derive(s){
+  const o={};
+  o.year=Math.pow(s.a,1.5);
+  o.closest=s.a-1;
+  o.farthest=s.a+1;
+  o.mBest=magnitude(s,o.closest,0);
+  o.angBest=2*s.R*RE_AU/o.closest*206265/60; // arcminutes
+  o.dE=hill(s.M,s.a,1,1);
+  o.dM=hill(s.M,s.a,MARS.m,MARS.a);
+  o.dMin=Math.min(o.dE,o.dM);
+  o.g=s.M/(s.R*s.R);
+  o.vesc=11.186*Math.sqrt(s.M/s.R);
+  o.dens=5.51*s.M/Math.pow(s.R,3);
+  o.flux=1/(s.a*s.a);
+  o.teq=278.6*Math.pow(1-s.A,0.25)/Math.sqrt(s.a);
+  o.ts=o.teq+33;
+  return o;
+}
+function stability(d){
+  if(d>=10)return ["Stable","ok","Gap to both neighbors is wide enough to last billions of years."];
+  if(d>=8)return ["Borderline","warn","Near the 8 to 10 Hill-radius edge. It could survive or slowly be flung out."];
+  if(d>=3.5)return ["Probably unstable","bad","Close encounters would build up and eject or collide the planet over time."];
+  return ["Unstable right away","bad","Inside the zone where even two planets cannot share an orbit."];
+}
+function habitability(s,o){
+  const c=[];
+  c.push(["Sunlight","ok",`${fmt(o.flux)}× Earth’s sunlight, inside the conservative habitable zone (about 0.99 to 1.67 AU).`]);
+  if(s.R>1.6)c.push(["Surface","bad","Too big to be rocky. Likely a thick gas envelope and no solid ground."]);
+  else if(o.dens<3)c.push(["Surface","warn",`Density ${fmt(o.dens,1)} g/cm³ is low for a rocky world. It may be icy or water-rich.`]);
+  else if(o.dens>8)c.push(["Surface","warn",`Density ${fmt(o.dens,1)} g/cm³ is higher than any known rocky planet.`]);
+  else c.push(["Surface","ok",`Density ${fmt(o.dens,1)} g/cm³ fits a rocky planet.`]);
+  if(o.vesc>=7.1)c.push(["Atmosphere","ok",`Escape velocity ${fmt(o.vesc,1)} km/s holds nitrogen and water vapor.`]);
+  else if(o.vesc>=5.7)c.push(["Atmosphere","warn",`Escape velocity ${fmt(o.vesc,1)} km/s holds nitrogen, but water vapor leaks away over time (Mars-like).`]);
+  else c.push(["Atmosphere","bad",`Escape velocity ${fmt(o.vesc,1)} km/s is too low to keep air. Expect a thin or missing atmosphere.`]);
+  if(o.g>=0.8&&o.g<=1.3)c.push(["Gravity","ok",`${fmt(o.g)} g is close to Earth’s.`]);
+  else if(o.g>=0.4&&o.g<=2)c.push(["Gravity","warn",`${fmt(o.g)} g is hard but survivable for many Earth animals.`]);
+  else c.push(["Gravity","bad",`${fmt(o.g)} g is extreme for Earth animals.`]);
+  const T=o.ts-273.15, atm=o.vesc>=5.7;
+  const tt=atm?`Estimated surface average ${fmt(T,0)} °C (${fmt(o.teq-273.15,0)} °C before greenhouse warming).`:`Without air the surface averages about ${fmt(o.teq-273.15,0)} °C.`;
+  const Ts=atm?o.ts:o.teq;
+  if(Ts>=273&&Ts<=323)c.push(["Temperature","ok",tt+" Liquid water is possible."]);
+  else if((Ts>=253&&Ts<273)||(Ts>323&&Ts<=343))c.push(["Temperature","warn",tt+(Ts<273?" Cold. It would need a stronger greenhouse effect.":" Hot, but near the limit.")]);
+  else c.push(["Temperature","bad",tt]);
+  const bad=c.filter(x=>x[1]==="bad").length, warn=c.filter(x=>x[1]==="warn").length;
+  const v=bad?["Hostile to life as we know it","bad"]:warn?["Marginal for life","warn"]:["Potentially habitable","ok"];
+  return {checks:c,verdict:v};
+}
+
+/* ---------- fill-in sections: paste teammates' rules here ---------- */
+/* Humanity rules (Leonardo). Assumes circular, coplanar orbits. */
+function cycle(s){
+  // Walk one synodic cycle (Earth and planet line up at t=0) to find retrograde and solar-glare time.
+  const nP=Math.pow(s.a,-1.5),syn=1/(1-nP),N=720,dt=syn/N;
+  let prev=null,retro=0,glare=0;
+  for(let i=0;i<=N;i++){
+    const t=i*dt,e=2*Math.PI*t,p=2*Math.PI*nP*t;
+    const ex=Math.cos(e),ey=Math.sin(e),px=s.a*Math.cos(p)-ex,py=s.a*Math.sin(p)-ey;
+    const lon=Math.atan2(py,px);
+    if(prev!==null){let d=lon-prev;if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;if(d<0)retro++}
+    prev=lon;
+    const el=Math.acos(clamp((-ex*px-ey*py)/Math.hypot(px,py),-1,1));
+    if(el<15*Math.PI/180)glare++;
+  }
+  return {syn:syn*365.25,retro:retro*dt*365.25,glare:glare*dt*365.25};
+}
+function humanityImpact(s,o){
+  const c=cycle(s),dNear=o.closest,dFar=s.a+1;
+  const arc=d=>17.57*s.R/d;
+  const mFar=magnitude(s,dFar,0);
+  const minLit=(1+Math.sqrt(1-1/(s.a*s.a)))/2*100;
+  const par=8.794/dNear;
+  const tide=(s.M/Math.pow(dNear,3))/(0.0123/Math.pow(LD_KM/AU_KM,3));
+  const li=(b,t)=>`<li><b>${b}</b> ${t}</li>`;
+  const L=[];
+  L.push(li('Distance.',`Gets as close as ${fmt(dNear)} AU at opposition and as far as ${fmt(dFar)} AU at conjunction. It lines up with Earth every ${fmt(c.syn,0)} days.`));
+  L.push(li('Visibility.',`Lost in the Sun’s glare (within about 15° of it) for roughly ${fmt(c.glare,0)} days of every ${fmt(c.syn,0)}-day cycle.`));
+  L.push(li('Brightness.',`${fmt(o.mBest,1)} at its closest and ${fmt(mFar,1)} on the far side of the Sun, using the planet’s albedo and phase.`));
+  L.push(li('Apparent size.',`${fmt(arc(dNear),0)}″ across at its closest and ${fmt(arc(dFar),1)}″ at its farthest.`));
+  L.push(li('Phase.',`Always at least ${fmt(minLit,0)}% lit, so it never shows a thin crescent.`));
+  L.push(li('Retrograde motion.',`Appears to move backward against the stars for about ${fmt(c.retro,0)} days around each opposition.`));
+  const tw=tide<0.01?'so there is no visible effect on Earth’s tides.':tide<0.1?'a small but measurable effect on Earth’s tides.':'a noticeable effect on Earth’s tides.';
+  L.push(li('Tides.',`At closest approach its pull is about ${fmt(tide*100,tide<0.001?4:2)}% of the Moon’s, ${tw}`));
+  L.push(li('Measuring its distance.',`Its parallax at closest approach is ${fmt(par,0)}″. `+(par>=60?'Even Tycho’s naked-eye instruments (about 60″ precision) could detect it.':'That is too small for Tycho’s naked-eye instruments (about 60″ precision), but a telescope micrometer (a few arcseconds) could measure it, and then the size of the AU could be worked out.')));
+  if(bel)L.push(li('Moons.','With a telescope (after 1609), Pavor (4.2-day orbit, about 3′ from the planet at opposition) is always detectable. Pallor is too faint and too close to the planet for early telescopes, and with the naked eye neither moon is visible.'));
+  L.push(li('Kepler and the calendar.','Counting Earth, the Sun-centered system would have 7 planets, so Kepler’s 1596 nested-solids model (6 planets, 5 Platonic solids) would fail. The seven wandering bodies of the Earth-centered tradition (Sun, Moon, five planets) would become eight, which breaks the link to the seven-day week and astrology.'));
+  return `<ul>${L.join('')}</ul>`;
+}
+
+/* Animal rules (Hector). The six animals and their traits are examples. */
+const ANIMALS=[
+  {n:'African elephant',endo:1,insul:'low',kg:4000,cm:300,herb:1},
+  {n:'Grizzly bear',endo:1,insul:'high',kg:300,cm:200,shelter:1,torpor:1},
+  {n:'Bar-headed goose',endo:1,insul:'high',kg:3,cm:75,fly:1,hb:1},
+  {n:'Leopard frog',endo:0,kg:0.03,cm:8,jump:1,shelter:1,torpor:1},
+  {n:'Honeybee',endo:0,kg:0.0001,cm:1.5,fly:1,shelter:1},
+  {n:'Tardigrade',endo:0,kg:1e-9,cm:0.05,crypto:1}
+];
+function fate(a,c){
+  if(a.crypto&&(c.T<0||c.P<0.45))return ['warn','Suspended animation until spring (dormancy)'];
+  if(c.P<0.5&&!a.hb&&a.cm>=5)return ['bad','Dies: hypoxia. The air is too thin for its body.'];
+  if(c.P<0.5&&c.hi)return ['bad','Dies: dehydration. No liquid water in the highlands, so it would need the deep basins.'];
+  if(!a.endo&&c.T<10)return ['bad','Dies: cold-stunned. Cold-blooded animals cannot warm up enough to move or digest.'];
+  if(a.endo&&c.T<5&&a.insul==='low')return ['bad','Dies: hypothermia. Too little insulation.'];
+  if(c.D>28&&c.T<5&&!a.shelter&&!a.torpor)return ['bad','Dies: freezes during the long night.'];
+  if(c.Y>450&&a.herb&&a.kg>500)return ['bad','Dies: winter starvation. The long winter wipes out its food plants.'];
+  return ['ok','Survives'];
+}
+function animalSurvival(s,o){
+  const T=(s.P>=0.1?o.ts:o.teq)-273.15,c={T,P:s.P,D:s.D,Y:o.year*365.25,hi:s.hi};
+  let alive=0;
+  const rows=ANIMALS.map(a=>{
+    const f=fate(a,c),notes=[];
+    if(f[0]!=='bad'){
+      alive++;
+      if(o.g<0.85&&s.P>=0.4&&(a.fly||a.jump))notes.push('Moves with 20% less energy in the low gravity.');
+      if(o.g<0.85&&a.kg>200)notes.push('25% less heart and joint strain in the low gravity.');
+    }
+    return `<li><b>${a.n}</b> <span class='${f[0]}'>${f[1]}</span>${notes.map(n=>`<br><small>${n}</small>`).join('')}</li>`;
+  });
+  const air=(o.vesc<5.7&&s.P>0.3)?' This planet is too small to hold this much air for long.':'';
+  return `<p style='margin:0 0 8px;color:var(--mute)'>Gravity ${fmt(o.g)} g, average ${fmt(T,0)} °C, ${fmt(s.P)} atm, ${fmt(s.D,0)}-hour days, ${fmt(c.Y,0)}-day years. ${alive} of ${ANIMALS.length} example animals survive.${air}</p><ul>${rows.join('')}</ul>`;
+}
+
+/* ---------- UI ---------- */
+const st={a:1.25,M:1,R:1,A:0.3,P:1,D:24,hi:false};
+let bel=false;
+let cur=derive(st);
+const row=(l,v,n,cls="")=>`<div class="row"><dt>${l}</dt><dd class="${cls}">${v}</dd>${n?`<div class="note">${n}</div>`:""}</div>`;
+function update(){
+  for(const k of ["a","M","R","A"])st[k]=parseFloat($(k).value);
+  st.P=parseFloat($('P').value);st.D=parseFloat($('D').value);st.hi=$('E').value==='hi';
+  $("aO").textContent=fmt(st.a)+" AU";
+  $("MO").textContent=fmt(st.M)+" M⊕";
+  $("RO").textContent=fmt(st.R)+" R⊕";
+  $("AO").textContent=fmt(st.A);
+  $('PO').textContent=fmt(st.P)+' atm';$('DO').textContent=fmt(st.D,0)+' h';
+  const o=cur=derive(st);
+  const sE=stability(o.dE), sM=stability(o.dM), sT=stability(o.dMin);
+  const km=o.closest*AU_KM/1e6;
+  $("orb").innerHTML=
+    row("Year length",`${fmt(o.year)} Earth years`,`${fmt(o.year*365.25,0)} days to go once around the Sun.`)+
+    row("Closest approach to Earth",`${fmt(o.closest)} AU`,`${fmt(km,1)} million km, or ${fmt(km*1e6/LD_KM,0)} times the Moon’s distance.`)+
+    row("Brightest in our sky",`${fmt(o.mBest,1)} mag`,`Best case, ${compareMag(o.mBest)}. It would span ${fmt(o.angBest,1)} arcminutes (the Moon spans about 31).`)+
+    row("Orbit stability",sT[0],`${sT[2]}`,sT[1])+
+    row("Gap to Earth",`${fmt(o.dE,1)} Hill radii`,sE[0],sE[1])+
+    row("Gap to Mars",`${fmt(o.dM,1)} Hill radii`,sM[0],sM[1]);
+  const h=habitability(st,o);
+  $("ver").textContent=h.verdict[0]; $("ver").className="verdict "+h.verdict[1];
+  $("phys").innerHTML=
+    row("Surface gravity",`${fmt(o.g)} g`)+
+    row("Escape velocity",`${fmt(o.vesc,1)} km/s`)+
+    row("Sunlight received",`${fmt(o.flux)}× Earth`);
+  $("chk").innerHTML=h.checks.map(c=>`<li><b class="${c[1]}">${c[0]}</b><span>${c[2]}</span></li>`).join("");
+  $("hum").innerHTML=humanityImpact(st,o);
+  $("ani").innerHTML=animalSurvival(st,o);
+}
+["a","M","R","A"].forEach(k=>$(k).addEventListener("input",()=>{bel=false;update()}));
+["P","D"].forEach(k=>$(k).addEventListener("input",update));
+$('E').addEventListener('change',update);
+// Bellona preset: 1.26 AU, 4,850 km radius, Mars-like albedo; mass 0.43 Earth masses comes from the tide figure in the rules.
+$('bel').addEventListener('click',()=>{$('a').value=1.26;$('M').value=0.43;$('R').value=0.76;$('A').value=0.25;bel=true;update()});
+
+/* ---------- orbit animation ---------- */
+const cv=$("cv"), ctx=cv.getContext("2d");
+let t=0, paused=window.matchMedia("(prefers-reduced-motion: reduce)").matches, last=0;
+$("pp").textContent=paused?"Play":"Pause";
+$("pp").onclick=()=>{paused=!paused;$("pp").textContent=paused?"Play":"Pause"};
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const SK2=Array.from({length:170},()=>({x:rnd(),y:rnd(),r:rnd()*1.3+.3,o:rnd()*.6+.3,f:rnd()*2+.5,p:rnd()*6,c:["#ffffff","#cfe0ff","#ffe9c4"][Math.floor(rnd()*3)]}));
+function body(x,y,r,col,label,w){
+  // shade each world so its lit side faces the Sun
+  const dx=w/2-x,dy=w/2-y,n=Math.hypot(dx,dy)||1;
+  const g=ctx.createRadialGradient(x+dx/n*r*.45,y+dy/n*r*.45,r*.1,x,y,r*1.05);
+  g.addColorStop(0,"rgba(255,255,255,.9)");g.addColorStop(.3,col);g.addColorStop(1,"#05071a");
+  ctx.shadowColor=col;ctx.shadowBlur=r*1.8;ctx.fillStyle=g;
+  ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.shadowBlur=0;
+  ctx.fillStyle=css("--ink");ctx.font="12px 'Avenir Next','Gill Sans',system-ui,sans-serif";
+  ctx.fillText(label,clamp(x+r+5,2,w-ctx.measureText(label).width-2),y-r-3);
+}
+function draw(){
+  const w=cv.clientWidth, dpr=window.devicePixelRatio||1;
+  if(cv.width!==Math.round(w*dpr)){cv.width=cv.height=Math.round(w*dpr)}
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const bg=ctx.createRadialGradient(w/2,w/2,0,w/2,w/2,w/2);bg.addColorStop(0,"#0d1442");bg.addColorStop(1,"#03040f");
+  ctx.fillStyle=bg;ctx.fillRect(0,0,w,w);
+  const now=performance.now();
+  for(const s of SK2){ctx.globalAlpha=s.o*(0.7+0.3*Math.sin(now/800*s.f+s.p));ctx.fillStyle=s.c;ctx.fillRect(s.x*w,s.y*w,s.r,s.r)}
+  ctx.globalAlpha=1;
+  const c=w/2, sc=c/1.72, a=st.a;
+  const pos=(r,th)=>[c+r*sc*Math.cos(th),c-r*sc*Math.sin(th)];
+  const thE=2*Math.PI*t, thP=1+2*Math.PI*t/Math.pow(a,1.5), thM=2.4+2*Math.PI*t/1.881;
+  ctx.lineWidth=1;
+  [[1,css("--earth"),[4,5]],[MARS.a,css("--mars"),[4,5]],[a,css("--pl"),[]]].forEach(([r,col,d])=>{
+    ctx.strokeStyle=col;ctx.globalAlpha=d.length?0.5:0.9;ctx.setLineDash(d);
+    ctx.beginPath();ctx.arc(c,c,r*sc,0,7);ctx.stroke();
+  });
+  ctx.globalAlpha=1;ctx.setLineDash([]);
+  const [ex,ey]=pos(1,thE), [px,py]=pos(a,thP), [mx,my]=pos(MARS.a,thM);
+  ctx.strokeStyle=css("--mute");ctx.globalAlpha=0.5;ctx.setLineDash([2,3]);
+  ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(px,py);ctx.stroke();
+  ctx.globalAlpha=1;ctx.setLineDash([]);
+  const hg=ctx.createRadialGradient(c,c,4,c,c,w*.14);
+  hg.addColorStop(0,"rgba(255,214,110,.9)");hg.addColorStop(.25,"rgba(255,170,60,.35)");hg.addColorStop(1,"rgba(255,140,40,0)");
+  ctx.fillStyle=hg;ctx.beginPath();ctx.arc(c,c,w*.14,0,7);ctx.fill();
+  ctx.fillStyle="#fff3c4";ctx.beginPath();ctx.arc(c,c,6,0,7);ctx.fill();
+  ctx.fillStyle=css("--ink");ctx.font="12px 'Avenir Next','Gill Sans',system-ui,sans-serif";ctx.fillText("Sun",c+11,c-11);
+  body(ex,ey,5,css("--earth"),"Earth",w);
+  body(mx,my,4,css("--mars"),"Mars",w);
+  body(px,py,6,css("--pl"),"Your planet",w);
+  // live readout
+  const E=[Math.cos(thE),Math.sin(thE)], P=[a*Math.cos(thP),a*Math.sin(thP)];
+  const v=[E[0]-P[0],E[1]-P[1]], d=Math.hypot(v[0],v[1]);
+  const al=Math.acos(clamp((-P[0]*v[0]-P[1]*v[1])/(a*d),-1,1));
+  const ph=(1+Math.cos(al))/2*100, m=magnitude(st,d,al);
+  $("live").textContent=`Right now: ${fmt(d)} AU from Earth, ${fmt(ph,0)}% lit, magnitude ${fmt(m,1)}`;
+}
+function frame(ts){
+  const dt=Math.min((ts-last)/1000||0,0.1);last=ts;
+  if(!paused)t+=dt*parseFloat($("spd").value);
+  draw();requestAnimationFrame(frame);
+}
+/* page-wide starfield with an occasional shooting star */
+const sky=$("stars"),sx=sky.getContext("2d");
+const still=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+let shot=null;
+function skyDraw(ms){
+  const dpr=window.devicePixelRatio||1,W=innerWidth,H=innerHeight;
+  if(sky.width!==Math.round(W*dpr)||sky.height!==Math.round(H*dpr)){sky.width=Math.round(W*dpr);sky.height=Math.round(H*dpr)}
+  sx.setTransform(dpr,0,0,dpr,0,0);sx.clearRect(0,0,W,H);
+  for(const s of SK2){
+    sx.globalAlpha=s.o*(still?1:0.65+0.35*Math.sin(ms/700*s.f+s.p));
+    sx.fillStyle=s.c;sx.beginPath();sx.arc(s.x*W,s.y*H,s.r,0,7);sx.fill();
+  }
+  if(!still){
+    if(!shot&&Math.random()<0.0015)shot={x:Math.random()*W*.7,y:Math.random()*H*.35,l:0};
+    if(shot){
+      shot.l++;const k=shot.l/55,x=shot.x+k*260,y=shot.y+k*110;
+      const g=sx.createLinearGradient(x-90,y-39,x,y);g.addColorStop(0,"rgba(255,255,255,0)");g.addColorStop(1,"rgba(255,255,255,.9)");
+      sx.globalAlpha=Math.sin(Math.min(k,1)*Math.PI);sx.strokeStyle=g;sx.lineWidth=1.5;
+      sx.beginPath();sx.moveTo(x-90,y-39);sx.lineTo(x,y);sx.stroke();
+      if(shot.l>55)shot=null;
+    }
+  }
+  sx.globalAlpha=1;
+  if(!still)requestAnimationFrame(skyDraw);
+}
+if(still)addEventListener("resize",()=>skyDraw(0));
+skyDraw(0);
+update();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
